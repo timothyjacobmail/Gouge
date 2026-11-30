@@ -62,12 +62,19 @@ internal object BankingAppStore {
         val edit = p.edit()
         var changed = false
         val pending = mutableMapOf<String, Long>()
+        val categories = Store.immediatePlayCategories(c)
         for (app in managed(c)) {
             val old = BankingListEntry.decode(p.getString("entry.$app", null)) ?: continue
             val next = BankingListRules.reconcile(old, now)
             if (next != old) { edit.putString("entry.$app", next.encode()); changed = true }
             val remaining = BankingListRules.remaining(next, now)
-            if (remaining > 0) pending[app] = now.wall + remaining
+            if (remaining > 0) {
+                val financeExempt = PlayInstallCategory.FINANCE.storeId in categories && try {
+                    val pkg = c.packageManager.getPackageInfo(app, 0)
+                    PlayCategoryLookup.exemption(c, pkg, categories) == PlayInstallCategory.FINANCE
+                } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
+                if (!financeExempt) pending[app] = now.wall + remaining
+            }
         }
         if (changed) check(edit.commit())
         return pending

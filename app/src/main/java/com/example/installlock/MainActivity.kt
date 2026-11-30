@@ -445,7 +445,7 @@ class MainActivity : AppCompatActivity() {
         refreshStatus()
         screen(label("Banking mode", 24f), status,
             label("Use the button below to turn Gouge accessibility off or back on. Opening or closing an app does not change it."),
-            label("New banking/Finance list entries wait 15 minutes before the app can open. " +
+            label("Verified Play Store Finance apps open immediately when Finance is selected for immediate installs. Other new banking entries wait 15 minutes. " +
                 "Changing accessibility, using a temporary app password or removing an entry cannot skip a running wait. " +
                 "Entries already on your list keep their eligibility."),
             label("Finance apps are detected from Play Store categories. Add missing apps manually. " +
@@ -464,14 +464,14 @@ class MainActivity : AppCompatActivity() {
             label(if (BackgroundPowerProtection.canMaintainGuard(this))
                 "Turning accessibility back on restores the Gouge services enabled before banking."
                 else "After finishing banking, re-enable Gouge services manually in Android accessibility settings."),
-            section("Banking/Finance list", "New entries wait 15 minutes", listRows),
+            section("Banking/Finance list", "Current app eligibility", listRows),
             section("List settings", "Finance detection and manual additions",
                 financeDetection, categoryStatus,
                 button("Refresh Play Store categories") { BankingCategoryDiscovery.refresh(this, force = true) },
                 section("Additional banking apps", "Save changes to start the wait for new entries", *choices.toTypedArray()),
                 button("Save banking list") {
                     val error = BankingAppStore.configure(this, selected.toSet(), financeDetection.isChecked)
-                    if (error == null) { reopen(); toast("Banking list saved. New entries wait 15 minutes.") }
+                    if (error == null) { reopen(); toast("Banking list saved.") }
                     else message.text = error
                 }),
             message,

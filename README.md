@@ -97,7 +97,7 @@ These are defaults for new configurations, not promises that an existing install
 | Default temporary app access | 30 minutes, subject to the app's own limit |
 | Global maximum temporary access | 120 minutes, also subject to the app's limit |
 | Play Store opening wait | 2 minutes; changing this setting has its own protected task |
-| New Banking/Finance list entry | Fixed 15-minute eligibility wait |
+| New Banking/Finance list entry | 15 minutes unless the Play Finance exemption applies |
 | Extra locked-site removal | Fixed 45-minute wait |
 | Night curfew | 11 pm–4 am in the phone's current time zone |
 | Watchdog cooldown | 30 minutes |
@@ -239,7 +239,7 @@ Judge is **not a foolproof classifier of the entire web**. Other protections rem
 
 Use **Banking mode → Turn accessibility off for banking** before opening a bank that rejects accessibility. The app first verifies that monitored browsers and feeds are locked, then pauses its accessibility services. **Opening or closing a bank never switches accessibility automatically.** When finished, explicitly choose **Turn accessibility back on**, or restore the services in Android settings if administrator restoration is unavailable.
 
-The Banking/Finance list can discover apps from their Google Play Finance category, with manual additions for others. Each newly enrolled installation has a fixed **15-minute eligibility wait**. Removing/re-adding that same installation does not cancel its pending wait; reinstalling creates a new installation. Finance includes more than banking, and a category is not proof that an app requires accessibility to be off.
+The Banking/Finance list can discover apps from their Google Play Finance category, with manual additions for others. Verified Play Store Finance apps skip the banking-list wait while Finance is selected for immediate installs. Other new entries wait 15 minutes. Removing/re-adding that same installation does not cancel its pending wait; reinstalling creates a new installation. Finance includes more than banking, and a category is not proof that an app requires accessibility to be off.
 
 Automatic Finance discovery uses unmetered internet and reuses verified metadata for the same installed app version. Failed lookups back off instead of repeatedly downloading a listing; unavailable listings wait a week. New-install category checks share bounded network allowances. Missing/unverified results keep the normal installation wait. App locks, timers and the vault operate locally; Google DNS filtering forwards only the DNS queries it receives.
 

@@ -6,7 +6,7 @@ The off button first verifies Android has locked the monitored browsers and feed
 
 ## Banking/Finance list and the 15-minute wait
 
-Finance apps are still detected from their own Google Play category metadata. Missing listings and other apps can be added manually. Every newly enrolled installation receives a fixed **15-minute wait**, starting when it joins the list. Pending apps show a countdown and are suspended by device-owner policy until their wait ends, even if accessibility is manually off or an app-access password is supplied.
+Finance apps are still detected from their own Google Play category metadata. Missing listings and other apps can be added manually. Verified Play Store Finance apps skip the banking-list wait while Finance is selected for immediate installs. For other apps the 15-minute wait starts at enrollment. Pending apps show a countdown and are suspended by device-owner policy until their wait ends, even if accessibility is manually off or an app-access password is supplied.
 
 Waits are saved synchronously, use monotonic time during a boot, and retain their deadline across reboot. Each app has its own timer. Category refreshes, removing/re-adding the same installation, and ordinary app updates do not shorten or restart an existing wait. Removing an entry cannot cancel its pending wait. Reinstalling an app starts a new wait when that installation joins the list. After expiry, normal app protections still apply.
 
