@@ -111,6 +111,7 @@ class BrowserKeywordService : AccessibilityService() {
         rapidScrollWatchdog.start()
         redditMonitor.start()
         playStoreMonitor.start()
+        BackgroundPowerGuardService.enforcePlayStoreFallback()
         betaMonitor.start()
         Policy.sweep(this)
         scheduleScan(0)
@@ -588,6 +589,8 @@ class BrowserKeywordService : AccessibilityService() {
         @Volatile private var lastSubmittedGoogleQuery: String? = null
 
         internal fun rememberGoogleSearch(query: String) { lastSubmittedGoogleQuery = query }
+
+        internal val monitorBound get() = connections.connected
 
         fun isReady(context: Context): Boolean = BankingAccessibilityRules.monitoringReady(
             BankingMode.active(context), connections.connected, isEnabled(context))

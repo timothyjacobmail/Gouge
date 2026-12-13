@@ -1,5 +1,6 @@
 package com.example.installlock
 
+import android.accessibilityservice.AccessibilityService
 import android.app.KeyguardManager
 import android.os.Handler
 import android.os.SystemClock
@@ -8,7 +9,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityWindowInfo
 
 /** Watches foreground package identity only, never Play Store content. */
-internal class PlayStoreMonitor(private val service: BrowserKeywordService, private val handler: Handler) {
+internal class PlayStoreMonitor(private val service: AccessibilityService, private val handler: Handler) {
     private var redirectAt = 0L
     private var running = false
     private val foreground = PlayStoreForegroundState()
@@ -24,9 +25,10 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
             try { check() } finally { if (running) handler.postDelayed(this, 250) }
         }
     }
-    fun start() { stop(); running = true; handler.post(tick) }
+    fun start() { if (!running) { running = true; handler.post(tick) } }
     fun stop() {
-        running = false; handler.removeCallbacks(tick); PlayStoreDelayStore.endSession()
+        if (running) PlayStoreDelayStore.observeSession(false, SystemClock.elapsedRealtime())
+        running = false; handler.removeCallbacks(tick)
         redirectAt = 0; foreground.reset()
     }
 
@@ -35,7 +37,6 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
             checkForeground(windowPackage, focusChanged)
         } catch (e: RuntimeException) {
             // Windows can disappear during navigation. Retry on the next event/poll.
-            PlayStoreDelayStore.endSession()
             foreground.reset()
             Log.w("InstallLockPlayStore", "Could not inspect foreground window; retrying", e)
         }

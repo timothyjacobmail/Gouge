@@ -1,7 +1,6 @@
 package com.example.installlock
 
 import android.accessibilityservice.AccessibilityService
-import android.app.KeyguardManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -22,7 +21,7 @@ class BackgroundPowerGuardService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var shield: View? = null
     private var lastNotice = 0L
-    private var lastPlayStoreRedirect = 0L
+    private val playStoreMonitor by lazy { PlayStoreMonitor(this, handler) }
     private val check = Runnable { inspect() }
 
     override fun onServiceConnected() {
@@ -35,7 +34,8 @@ class BackgroundPowerGuardService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        guardPlayStore(event?.takeIf { it.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED }?.packageName?.toString())
+        guardPlayStore(event?.takeIf { it.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED }?.packageName?.toString(),
+            event?.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED)
         handler.removeCallbacks(check)
         handler.post(check)
     }
@@ -93,26 +93,13 @@ class BackgroundPowerGuardService : AccessibilityService() {
         }
     }
 
-    private fun guardPlayStore(windowPackage: String? = null) {
-        if (BankingMode.active(this) || !PlayStoreDelayStore.enabled(this) || BrowserKeywordService.isReady(this) ||
-            getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastPlayStoreRedirect < 1000) return
-        try {
-            val pkg = if (windowPackage == PlayStoreDelayStore.PACKAGE) windowPackage else {
-                val apps = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-                val root = (apps.firstOrNull { it.isFocused } ?: apps.firstOrNull { it.isActive })?.root
-                    ?: rootInActiveWindow
-                root?.let { try { it.packageName?.toString() } finally { @Suppress("DEPRECATION") it.recycle() } }
-            }
-            if (pkg != PlayStoreDelayStore.PACKAGE) return
-            lastPlayStoreRedirect = now
-            PlayStoreDelayStore.endSession()
-            Log.i("InstallLockPlayStore", "Background guard blocking Play Store while browser monitor is disconnected")
-            startActivity(PlayStoreDelayActivity.openIntent(this))
-        } catch (error: RuntimeException) {
-            Log.w("InstallLockPlayStore", "Play Store fallback will retry on the next window event", error)
+    private fun guardPlayStore(windowPackage: String? = null, focusChanged: Boolean = false) {
+        if (!connected || BankingMode.active(this) || BrowserKeywordService.monitorBound) {
+            playStoreMonitor.stop()
+            return
         }
+        playStoreMonitor.start()
+        playStoreMonitor.check(windowPackage, focusChanged)
     }
 
     private fun showShield() {
@@ -147,6 +134,7 @@ class BackgroundPowerGuardService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
+        playStoreMonitor.stop()
         handler.removeCallbacks(check)
         removeShield()
     }

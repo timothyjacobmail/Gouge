@@ -124,7 +124,7 @@ Open the Play Store using **Apps → Open Play Store**. The app waits before gra
 
 **Play Store opening delay** controls this wait separately from the delay imposed on a newly installed app. Changing or disabling the opening wait uses its own saved task credential and delay. Curfew, focus and cooldowns can still prevent Play Store access after its countdown finishes.
 
-The background-power guard also uses Play Store's foreground identity to show the block screen if browser monitoring disconnects. It does not read Store content. Reconnect the browser monitor before opening Store after the wait; keep the guard enabled for this fallback.
+If the browser monitor disconnects, the background-power guard can enforce the same Play Store wait and one-minute return window using foreground app identity. Keep the guard enabled for this fallback.
 
 ### Never-install list
 
