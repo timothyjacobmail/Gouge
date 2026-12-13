@@ -23,12 +23,12 @@ class PlayStoreDelayActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             if (opening) return
-            if (!PlayStoreDelayStore.enabled(this@PlayStoreDelayActivity)) { openStore(); return }
+            if (PlayStoreDelayStore.sessionOpen || !PlayStoreDelayStore.enabled(this@PlayStoreDelayActivity)) { openStore(); return }
             val now = WatchdogStore.clock(this@PlayStoreDelayActivity)
             val remaining = PlayStoreDelayStore.start(this@PlayStoreDelayActivity, now).remaining(now)
             val seconds = (remaining + 999) / 1000
             status.text = "Play Store opens in ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-            if (remaining == 0L) openStore() else handler.postDelayed(this, 250)
+            if (remaining == 0L) openStore(waitCompleted = true) else handler.postDelayed(this, 250)
         }
     }
 
@@ -43,7 +43,7 @@ class PlayStoreDelayActivity : AppCompatActivity() {
             addView(UiStyle.label(this@PlayStoreDelayActivity, "Open Play Store", 26f))
             addView(status)
             addView(UiStyle.label(this@PlayStoreDelayActivity,
-                "Each Play Store session starts with a ${PlayStoreDelayStore.minutes(this@PlayStoreDelayActivity)}-minute pause. Other app locks, curfew and focus restrictions still apply. Leaving Play Store ends the session."))
+                "Each Play Store session starts with a ${PlayStoreDelayStore.minutes(this@PlayStoreDelayActivity)}-minute pause. Other app locks, curfew and focus restrictions still apply. After leaving Play Store, you have one minute to return without another wait."))
             addView(UiStyle.button(this@PlayStoreDelayActivity, "Cancel") {
                 PlayStoreDelayStore.cancel(this@PlayStoreDelayActivity)
                 finish()
@@ -62,7 +62,7 @@ class PlayStoreDelayActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); handler.post(tick) }
     override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
 
-    private fun openStore() {
+    private fun openStore(waitCompleted: Boolean = false) {
         val reasons = Policy.lockStatuses(this).firstOrNull { it.packageName == PlayStoreDelayStore.PACKAGE }
         if (reasons?.needsAttention == true) {
             status.text = "The two-minute wait is complete.\n${reasons.explanation()}"
@@ -73,7 +73,7 @@ class PlayStoreDelayActivity : AppCompatActivity() {
         if (launch == null) { status.text = "Play Store is not installed or is currently restricted."; return }
         try {
             opening = true
-            PlayStoreDelayStore.beginSession(this)
+            if (waitCompleted) PlayStoreDelayStore.beginSession(this)
             startActivity(launch)
             finish()
         } catch (_: RuntimeException) {

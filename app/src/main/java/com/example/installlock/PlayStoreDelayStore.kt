@@ -1,6 +1,7 @@
 package com.example.installlock
 
 import android.content.Context
+import android.os.SystemClock
 
 /** Opening the countdown again preserves its deadline; cancelling starts the next request afresh. */
 internal object PlayStoreDelayStore {
@@ -16,10 +17,11 @@ internal object PlayStoreDelayStore {
             saved
         }
     }
-    @Volatile var sessionOpen = false
-        private set
-    fun beginSession(c: Context) { sessionOpen = true; cancel(c) }
-    fun endSession() { sessionOpen = false }
+    private val session = PlayStoreSession()
+    val sessionOpen get() = session.isOpen(SystemClock.elapsedRealtime())
+    fun beginSession(c: Context) { cancel(c); session.begin(SystemClock.elapsedRealtime()) }
+    fun endSession() = session.end()
+    fun observeSession(inStore: Boolean, now: Long) = session.observe(inStore, now)
     private fun prefs(c: Context) = c.getSharedPreferences("play_store_open_delay", Context.MODE_PRIVATE)
 
     @Synchronized fun start(c: Context, now: WatchdogClock = WatchdogStore.clock(c)): TaskCountdown {
@@ -33,4 +35,31 @@ internal object PlayStoreDelayStore {
     }
 
     @Synchronized fun cancel(c: Context) { check(prefs(c).edit().remove("due").remove("boot").commit()) }
+}
+
+/** Only a confirmed departure starts the return window. Repeated background samples keep its deadline. */
+internal class PlayStoreSession {
+    private enum class State { CLOSED, LAUNCHING, INSIDE, AWAY }
+    private var state = State.CLOSED
+    private var deadline = 0L
+
+    fun begin(now: Long) {
+        state = State.LAUNCHING
+        deadline = now + 10_000L
+    }
+
+    fun isOpen(now: Long) = state == State.INSIDE ||
+        (state != State.CLOSED && now < deadline)
+
+    fun observe(inStore: Boolean, now: Long): Boolean {
+        if (!isOpen(now)) end()
+        else if (inStore) state = State.INSIDE
+        else if (state == State.INSIDE) {
+            state = State.AWAY
+            deadline = now + 60_000L
+        }
+        return isOpen(now)
+    }
+
+    fun end() { state = State.CLOSED }
 }

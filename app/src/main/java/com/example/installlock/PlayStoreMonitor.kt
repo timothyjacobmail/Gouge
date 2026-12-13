@@ -9,14 +9,12 @@ import android.view.accessibility.AccessibilityWindowInfo
 
 /** Watches foreground package identity only, never Play Store content. */
 internal class PlayStoreMonitor(private val service: BrowserKeywordService, private val handler: Handler) {
-    private var entered = false
-    private var launchUntil = 0L
     private var redirectAt = 0L
     private var running = false
     private val foreground = PlayStoreForegroundState()
     private var samples = 0L
     private var showingKeyguard = false
-    fun debugStatus() = "running=$running samples=$samples keyguard=$showingKeyguard foreground=${foreground.previous} session=${PlayStoreDelayStore.sessionOpen} entered=$entered"
+    fun debugStatus() = "running=$running samples=$samples keyguard=$showingKeyguard foreground=${foreground.previous} session=${PlayStoreDelayStore.sessionOpen}"
     private val keyboardPackage by lazy {
         Settings.Secure.getString(service.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
     }
@@ -29,7 +27,7 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
     fun start() { stop(); running = true; handler.post(tick) }
     fun stop() {
         running = false; handler.removeCallbacks(tick); PlayStoreDelayStore.endSession()
-        entered = false; launchUntil = 0; redirectAt = 0; foreground.reset()
+        redirectAt = 0; foreground.reset()
     }
 
     fun check(windowPackage: String? = null, focusChanged: Boolean = false) {
@@ -38,8 +36,6 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
         } catch (e: RuntimeException) {
             // Windows can disappear during navigation. Retry on the next event/poll.
             PlayStoreDelayStore.endSession()
-            entered = false
-            launchUntil = 0
             foreground.reset()
             Log.w("InstallLockPlayStore", "Could not inspect foreground window; retrying", e)
         }
@@ -49,13 +45,14 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
         samples++
         if (!running) return
         if (!PlayStoreDelayStore.enabled(service)) {
-            PlayStoreDelayStore.endSession(); entered = false; launchUntil = 0; foreground.reset(); return
+            PlayStoreDelayStore.endSession(); foreground.reset(); return
         }
         // Vivo can retain deviceLocked=true in TrustManager after keyguard is dismissed.
         // Pause only while the lock screen is actually showing.
         showingKeyguard = service.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         if (showingKeyguard) {
-            PlayStoreDelayStore.endSession(); entered = false; launchUntil = 0; foreground.reset(); return
+            PlayStoreDelayStore.observeSession(false, SystemClock.elapsedRealtime())
+            foreground.reset(); return
         }
         // A real window-state event is sufficient; avoid synchronous window-tree IPC on
         // this immediate path. Focus events and the poll provide a root fallback.
@@ -73,19 +70,7 @@ internal class PlayStoreMonitor(private val service: BrowserKeywordService, priv
         // Vivo may keep the old app root even after Home is fully visible. Once we
         // receive window transitions, their package identity is authoritative.
         val pkg = foreground.resolve(windowPackage, rootPackage, keyboardPackage, focusChanged) ?: return
-        if (PlayStoreDelayStore.sessionOpen) {
-            if (pkg == PlayStoreDelayStore.PACKAGE) {
-                if (!entered) Log.i("InstallLockPlayStore", "Play Store session entered")
-                entered = true; return
-            }
-            if (!entered) {
-                if (launchUntil == 0L) launchUntil = now + 10_000
-                if (now < launchUntil) return
-            }
-            if (pkg == "com.android.systemui") return
-            PlayStoreDelayStore.endSession(); entered = false; launchUntil = 0
-            Log.i("InstallLockPlayStore", "Play Store session ended")
-        }
+        if (PlayStoreDelayStore.observeSession(pkg == PlayStoreDelayStore.PACKAGE, now)) return
         if (pkg != PlayStoreDelayStore.PACKAGE || now - redirectAt < 1000) return
         redirectAt = now
         Log.i("InstallLockPlayStore", "Opening two-minute countdown")
