@@ -120,7 +120,7 @@ Use **Apps → Temporarily unlock one app** to request timed access for a partic
 
 ### Play Store opening delay
 
-Open the Play Store using **Apps → Open Play Store**. The app waits before granting a Play Store session; cancelling the request means the next request starts afresh. Reopening an existing countdown preserves that countdown. When the wait finishes, you have one minute to use Play Store. You can leave and return during that minute. Once it expires, another wait is required, even if Play Store is still open.
+Open the Play Store using **Apps → Open Play Store**. The app waits before granting a Play Store session; cancelling the request means the next request starts afresh. Reopening an existing countdown preserves that countdown. After a session ends, a later opening can require another wait.
 
 **Play Store opening delay** controls this wait separately from the delay imposed on a newly installed app. Changing or disabling the opening wait uses its own saved task credential and delay. Curfew, focus and cooldowns can still prevent Play Store access after its countdown finishes.
 

@@ -15,7 +15,7 @@ class PlayStoreDelayStoreTest {
         override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
     }
     private val now = WatchdogClock(100_000, 20_000, 1)
-    @After fun clean() { prefs.edit().clear().commit() }
+    @After fun clean() { PlayStoreDelayStore.endSession(); prefs.edit().clear().commit() }
 
     @Test fun changingOrDisablingOpeningDelayRequiresItsOwnPasswordAndCancelKeepsTheSetting() {
         val scope = TaskScope(TaskKind.PLAY_STORE_DELAY)
@@ -48,13 +48,12 @@ class PlayStoreDelayStoreTest {
         assertEquals(120_000L, PlayStoreDelayStore.start(c, later).remaining(later))
     }
 
-    @Test fun accessLastsExactlyOneMinuteAfterTheOriginalDeadline() {
+    @Test fun openingASessionConsumesTheWaitAndLeavingRequiresANewOne() {
         PlayStoreDelayStore.start(c, now)
-        assertFalse(PlayStoreDelayStore.sessionOpen(c, now.copy(elapsed = 139_999)))
-        assertTrue(PlayStoreDelayStore.sessionOpen(c, now.copy(elapsed = 140_000)))
-        PlayStoreDelayStore.start(c, now.copy(elapsed = 180_000))
-        assertTrue(PlayStoreDelayStore.sessionOpen(c, now.copy(elapsed = 199_999)))
-        assertFalse(PlayStoreDelayStore.sessionOpen(c, now.copy(elapsed = 200_000)))
+        PlayStoreDelayStore.beginSession(c)
+        assertTrue(PlayStoreDelayStore.sessionOpen)
+        PlayStoreDelayStore.endSession()
+        assertFalse(PlayStoreDelayStore.sessionOpen)
         val next = now.copy(elapsed = 200_000)
         assertEquals(120_000L, PlayStoreDelayStore.start(c, next).remaining(next))
     }

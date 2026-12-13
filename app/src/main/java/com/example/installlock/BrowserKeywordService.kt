@@ -127,7 +127,7 @@ class BrowserKeywordService : AccessibilityService() {
     private fun updateEventPackages() {
         // Package broadcasts can arrive while Android is unbinding/rebinding this service.
         val info = serviceInfo ?: return
-        // Foreground package changes trigger Play Store access checks. Page content is still
+        // Foreground package changes end Play Store sessions. Page content is still
         // scanned only for targets below; other apps supply package identity only.
         serviceInfo = info.apply {
             flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or

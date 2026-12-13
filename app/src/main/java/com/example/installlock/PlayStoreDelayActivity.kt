@@ -43,7 +43,7 @@ class PlayStoreDelayActivity : AppCompatActivity() {
             addView(UiStyle.label(this@PlayStoreDelayActivity, "Open Play Store", 26f))
             addView(status)
             addView(UiStyle.label(this@PlayStoreDelayActivity,
-                "Each Play Store session starts with a ${PlayStoreDelayStore.minutes(this@PlayStoreDelayActivity)}-minute pause. Other app locks, curfew and focus restrictions still apply. You can leave and return during the minute after the wait finishes. After that minute, another wait is required."))
+                "Each Play Store session starts with a ${PlayStoreDelayStore.minutes(this@PlayStoreDelayActivity)}-minute pause. Other app locks, curfew and focus restrictions still apply. Leaving Play Store ends the session."))
             addView(UiStyle.button(this@PlayStoreDelayActivity, "Cancel") {
                 PlayStoreDelayStore.cancel(this@PlayStoreDelayActivity)
                 finish()
@@ -65,7 +65,7 @@ class PlayStoreDelayActivity : AppCompatActivity() {
     private fun openStore() {
         val reasons = Policy.lockStatuses(this).firstOrNull { it.packageName == PlayStoreDelayStore.PACKAGE }
         if (reasons?.needsAttention == true) {
-            status.text = "The Play Store wait is complete.\n${reasons.explanation()}"
+            status.text = "The two-minute wait is complete.\n${reasons.explanation()}"
             handler.postDelayed(tick, 1000)
             return
         }
@@ -73,9 +73,11 @@ class PlayStoreDelayActivity : AppCompatActivity() {
         if (launch == null) { status.text = "Play Store is not installed or is currently restricted."; return }
         try {
             opening = true
+            PlayStoreDelayStore.beginSession(this)
             startActivity(launch)
             finish()
         } catch (_: RuntimeException) {
+            PlayStoreDelayStore.endSession()
             opening = false
             status.text = "Play Store could not open. Leave this screen and return to try again."
         }

@@ -107,6 +107,7 @@ class BackgroundPowerGuardService : AccessibilityService() {
             }
             if (pkg != PlayStoreDelayStore.PACKAGE) return
             lastPlayStoreRedirect = now
+            PlayStoreDelayStore.endSession()
             Log.i("InstallLockPlayStore", "Background guard blocking Play Store while browser monitor is disconnected")
             startActivity(PlayStoreDelayActivity.openIntent(this))
         } catch (error: RuntimeException) {
